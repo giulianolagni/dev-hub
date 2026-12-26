@@ -11,7 +11,7 @@ por padrão**.
 ```
 devhub/
 ├── backend/                 # API FastAPI (Python 3.11+)
-│   ├── app/main.py          # App, TrustedHost, CORS, CSRF e tratamento de erros
+│   ├── app/main.py          # App, TrustedHost, CORS, CSRF, erros e SPA (frontend/dist)
 │   ├── app/config.py        # DevHubConfig (devhub.config.json)
 │   ├── app/routers/         # repos, telemetry, github, ollama e config_router
 │   ├── app/services/        # Scanner, git, gh, Ollama, stacks, contexto de IA e telemetria
@@ -21,16 +21,19 @@ devhub/
 ├── frontend/                # React + TypeScript + Vite + Tailwind CSS
 │   ├── src/                 # Componentes e testes (Vitest)
 │   └── vite.config.ts       # Proxy de /api e configuração do Vitest
+├── start-devhub.ps1         # Launcher Windows (build, servidor e navegador)
+├── start-devhub.bat         # Atalho de duplo clique para o .ps1
 └── .venv/                   # Ambiente virtual (na raiz, não versionado)
 ```
 
-- O Dev Hub é servido em `127.0.0.1:3333`.
+- O Dev Hub é servido em `127.0.0.1:3333`: o backend entrega a API em `/api` e o build do
+  frontend (`frontend/dist`) nos demais caminhos, com fallback SPA. Sem build, esses
+  caminhos respondem 503.
 - Em desenvolvimento, o Vite roda em `127.0.0.1:5173` e encaminha `/api` para o backend em
   `127.0.0.1:3333`.
-- Estado atual (Fase 3): backend com descoberta de repos, radar Git, stacks, contexto de IA,
+- Estado atual (Fase 4): backend com descoberta de repos, radar Git, stacks, contexto de IA,
   telemetria, GitHub/releases, Ollama e API de configurações. O frontend tem as abas
-  Repositórios (com painel de detalhe), Só-Remotos, Telemetria, Ollama e Configurações; o
-  backend ainda não serve o build (`frontend/dist`).
+  Repositórios (com painel de detalhe), Só-Remotos, Telemetria, Ollama e Configurações.
 - Tipos e chamadas da API ficam em `frontend/src/api/`; ao mudar um modelo do backend,
   atualize `types.ts`. Os testes simulam o `fetch` (`src/test/mockApi.ts`).
 - Todo git passa por `git_service.run_git`, que só aceita os subcomandos de uma lista fixa.
@@ -85,6 +88,21 @@ python -m venv .venv
 .venv\Scripts\pip install -e "backend[dev]"
 cd frontend; npm install; cd ..
 ```
+
+## Execução (uso diário)
+
+Duplo clique em `start-devhub.bat` ou, no PowerShell:
+
+```powershell
+.\start-devhub.ps1              # Prepara o que faltar, sobe o servidor e abre o navegador
+.\start-devhub.ps1 -Rebuild     # Refaz o build do frontend antes de subir
+.\start-devhub.ps1 -NoBrowser   # Não abre o navegador
+```
+
+O launcher só recompila o frontend quando falta `frontend\dist\index.html`; depois de mudar
+o código, use `-Rebuild`. Se o Dev Hub já estiver no ar, ele apenas abre o navegador (um
+`-Rebuild` exige encerrar o servidor antes). O `.ps1` precisa continuar em UTF-8 **com BOM**,
+senão o Windows PowerShell 5.1 corrompe os acentos.
 
 ## Execução em desenvolvimento
 
