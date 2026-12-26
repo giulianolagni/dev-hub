@@ -6,16 +6,16 @@ import type { Resource } from '../lib/useResource'
 import { Badge, Button, type Tone } from './ui'
 
 function githubBadge({ data, error, loading }: Resource<GitHubAuthStatus>): [Tone, string] {
-  if (!data) return loading ? ['neutral', 'verificando…'] : ['red', error ? 'offline' : '—']
+  if (!data) return loading ? ['neutral', 'Verificando…'] : ['red', error ? 'Offline' : '—']
   if (data.authenticated) return ['green', `@${data.username}`]
-  if (!data.available) return ['red', 'não instalado']
-  if (/conexão|tempo limite/i.test(data.error ?? '')) return ['red', 'offline']
-  if (/não autenticado/i.test(data.error ?? '')) return ['amber', 'não autenticado']
-  return ['amber', 'indisponível']
+  if (!data.available) return ['red', 'Não instalado']
+  if (/conexão|tempo limite/i.test(data.error ?? '')) return ['red', 'Offline']
+  if (/não autenticado/i.test(data.error ?? '')) return ['amber', 'Não autenticado']
+  return ['amber', 'Indisponível']
 }
 
 function ollamaBadge({ data, loading }: Resource<OllamaStatus>): [Tone, string] {
-  if (!data) return loading ? ['neutral', 'verificando…'] : ['red', 'Offline']
+  if (!data) return loading ? ['neutral', 'Verificando…'] : ['red', 'Offline']
   return data.online
     ? ['green', `Online · ${data.models.length} modelo(s)`]
     : ['red', 'Offline']

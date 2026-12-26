@@ -165,6 +165,7 @@ export function OllamaTab({ status, presets, repos, repoName, onRepoChange }: Pr
           {isRecommended(model) && <Badge tone="green">Recomendado</Badge>}
 
           <div className="grid gap-1.5" role="group" aria-label="Tipo de tarefa">
+            {presets.loading && !presets.data && <Loading label="Carregando tarefas…" />}
             {presets.data
               ?.filter((item) => item.id !== 'custom')
               .map((item) => (

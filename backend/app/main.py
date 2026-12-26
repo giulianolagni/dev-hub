@@ -8,10 +8,10 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response
 from pydantic import BaseModel
-from starlette.datastructures import Headers
+from starlette.datastructures import Headers, MutableHeaders
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.routing import Match, Route
-from starlette.types import ASGIApp, Receive, Scope, Send
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.config import PROJECT_ROOT, ConfigError
 from app.routers import config_router, github, ollama, repos, telemetry
@@ -25,7 +25,7 @@ from app.services.ollama_service import (
 )
 from app.services.scanner import InvalidRepoNameError, RepoNotFoundError, is_inside
 
-APP_VERSION = "0.1.0"
+APP_VERSION = "1.0.0"
 FRONTEND_DIST_DIR = PROJECT_ROOT / "frontend" / "dist"
 # O Windows lê os tipos MIME do registro, que pode servir `.js` como texto puro; o navegador
 # então recusa os módulos e a página fica em branco.
@@ -41,6 +41,11 @@ ALLOWED_ORIGINS: list[str] = [
 # Proteção contra DNS rebinding; `testserver` é o host do TestClient.
 ALLOWED_HOSTS: list[str] = ["127.0.0.1", "localhost", "testserver"]
 MUTATING_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
+SECURITY_HEADERS: dict[str, str] = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+}
 
 ERROR_STATUS: dict[type[Exception], int] = {
     InvalidRepoNameError: 400,
@@ -86,6 +91,28 @@ class OriginGuardMiddleware:
         await self.app(scope, receive, send)
 
 
+class SecurityHeadersMiddleware:
+    """Acrescenta `SECURITY_HEADERS` a todas as respostas HTTP.
+
+    ASGI puro: só altera o início da resposta, sem reter o corpo (SSE continua em streaming).
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        async def send_with_headers(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                MutableHeaders(scope=message).update(SECURITY_HEADERS)
+            await send(message)
+
+        await self.app(scope, receive, send_with_headers)
+
+
 app = FastAPI(title="Dev Hub API", version=APP_VERSION)
 
 app.add_middleware(OriginGuardMiddleware)
@@ -95,8 +122,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-# Adicionado por último para ser o middleware mais externo.
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=ALLOWED_HOSTS)
+# Adicionado por último para ser o mais externo: cobre também as recusas dos anteriores.
+app.add_middleware(SecurityHeadersMiddleware)
 
 
 def _handle_domain_error(_: Request, error: Exception) -> JSONResponse:
@@ -105,6 +133,14 @@ def _handle_domain_error(_: Request, error: Exception) -> JSONResponse:
 
 for error_type in ERROR_STATUS:
     app.add_exception_handler(error_type, _handle_domain_error)
+
+
+def _handle_unexpected_error(_: Request, __: Exception) -> PlainTextResponse:
+    # O Starlette responde erros não tratados por fora dos middlewares.
+    return PlainTextResponse("Internal Server Error", status_code=500, headers=SECURITY_HEADERS)
+
+
+app.add_exception_handler(Exception, _handle_unexpected_error)
 
 app.include_router(repos.router, prefix="/api")
 app.include_router(telemetry.router, prefix="/api")

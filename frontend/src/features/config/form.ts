@@ -42,6 +42,16 @@ export function isHttpUrl(value: string): boolean {
   }
 }
 
+const LOCAL_HOSTNAMES = ['127.0.0.1', 'localhost', '::1', '[::1]']
+
+/** URL válida que aponta para fora desta máquina. */
+export function isRemoteUrl(value: string): boolean {
+  const url = value.trim()
+  if (!isHttpUrl(url)) return false
+  // O navegador lê `\` como `/`, mas o backend não: o host pode ser outro, então avisa.
+  return url.includes('\\') || !LOCAL_HOSTNAMES.includes(new URL(url).hostname)
+}
+
 // O backend aceita tanto `repo` quanto `owner/repo`.
 const REPO_REFERENCE = /^([A-Za-z0-9_-]+\/)?[A-Za-z0-9_.-]+$/
 

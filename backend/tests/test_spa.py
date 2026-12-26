@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from httpx2 import Response
 
 from app import main
 from app.config import PROJECT_ROOT
@@ -102,6 +103,51 @@ def test_path_traversal_direto(dist: Path) -> None:
     secret = dist.parent / "CLAUDE.md"
     for path in ("../CLAUDE.md", "assets/../../CLAUDE.md", str(secret), secret.as_posix()):
         assert main._find_static_file(path, dist) is None, path
+
+
+def assert_security_headers(response: Response) -> None:
+    for name, value in main.SECURITY_HEADERS.items():
+        assert response.headers.get_list(name) == [value], name
+
+
+def test_cabecalhos_de_seguranca_esperados() -> None:
+    assert main.SECURITY_HEADERS == {
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY",
+        "Referrer-Policy": "no-referrer",
+    }
+
+
+@pytest.mark.parametrize(
+    "url", ["/api/health", "/api/nao-existe", "/", "/config", "/assets/app.js", "/assets/x.js"]
+)
+def test_cabecalhos_de_seguranca(dist: Path, url: str) -> None:
+    assert_security_headers(client.get(url))
+
+
+def test_cabecalhos_de_seguranca_nas_recusas() -> None:
+    host = client.get("/api/health", headers={"Host": "exemplo.com"})
+    origin = client.post("/api/github/cache/clear", headers={"Origin": "http://exemplo.com"})
+    preflight = client.options(
+        "/api/health",
+        headers={"Origin": main.ALLOWED_ORIGINS[0], "Access-Control-Request-Method": "GET"},
+    )
+
+    assert (host.status_code, origin.status_code, preflight.status_code) == (400, 403, 200)
+    for response in (host, origin, preflight):
+        assert_security_headers(response)
+
+
+def test_cabecalhos_de_seguranca_no_erro_inesperado(monkeypatch: pytest.MonkeyPatch) -> None:
+    def explode(path: str) -> None:
+        raise RuntimeError("falha de teste")
+
+    monkeypatch.setattr(main, "spa_response", explode)
+
+    response = TestClient(main.app, raise_server_exceptions=False).get("/")
+
+    assert response.status_code == 500
+    assert_security_headers(response)
 
 
 def test_sem_build(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

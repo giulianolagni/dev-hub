@@ -5,7 +5,15 @@ import { api, errorMessage } from '../../api/client'
 import type { ConfigResponse, TestConnectionsResponse } from '../../api/types'
 import { Badge, Button, Loading, Notice, card, input } from '../../components/ui'
 import { useResource } from '../../lib/useResource'
-import { type ConfigForm, isHttpUrl, newRow, toConfig, toForm, validateForm } from './form'
+import {
+  type ConfigForm,
+  isHttpUrl,
+  isRemoteUrl,
+  newRow,
+  toConfig,
+  toForm,
+  validateForm,
+} from './form'
 
 function StringList({
   title,
@@ -284,6 +292,14 @@ export function ConfigTab({ version, onSaved }: { version: number; onSaved: () =
             className={`${input} mt-1 font-mono`}
           />
         </label>
+        {isRemoteUrl(form.ollamaUrl) && (
+          <div className="sm:col-span-2">
+            <Notice tone="amber">
+              Este endereço não é local: diffs e documentos dos repositórios serão enviados para um
+              servidor externo a esta máquina.
+            </Notice>
+          </div>
+        )}
         <label className="block text-sm font-medium">
           Modelo padrão do Ollama
           <input

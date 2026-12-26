@@ -38,10 +38,10 @@ describe('App', () => {
     render(<App />)
 
     expect(await screen.findByRole('article', { name: 'alfa' })).toBeInTheDocument()
-    expect(screen.getByText('gh: verificando…')).toBeInTheDocument()
+    expect(screen.getByText('gh: Verificando…')).toBeInTheDocument()
   })
 
-  it('mostra gh offline e erro de backend em português', async () => {
+  it('mostra gh Offline e erro de backend em português', async () => {
     mockApi({
       'GET /api/repos': () => new Response('', { status: 500 }),
       'GET /api/github/status': () =>
@@ -54,7 +54,7 @@ describe('App', () => {
     })
     render(<App />)
 
-    expect(await screen.findByText('gh: offline')).toBeInTheDocument()
+    expect(await screen.findByText('gh: Offline')).toBeInTheDocument()
     expect(screen.getByRole('alert')).toHaveTextContent('HTTP 500')
   })
 

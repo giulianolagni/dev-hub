@@ -143,6 +143,14 @@ describe('Ollama', () => {
     expect(screen.getByRole('button', { name: 'Parar' })).toBeDisabled()
   })
 
+  it('mostra o carregamento enquanto as tarefas não chegam', async () => {
+    mockApi({ 'GET /api/ollama/presets': () => new Promise<Response>(() => {}) })
+    renderTab('Ollama')
+
+    expect(screen.getByText('Carregando tarefas…')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Prompt livre' })).toBeInTheDocument()
+  })
+
   it('continua utilizável quando o Ollama está offline', async () => {
     mockApi({
       'GET /api/ollama/status': () =>
@@ -243,6 +251,33 @@ describe('Configurações', () => {
     expect(await screen.findByText('Autenticado como @eu')).toBeInTheDocument()
     const call = fetchMock.mock.calls.find(([url]) => url.endsWith('test-connections'))
     expect(JSON.parse(String(call?.[1]?.body))).toEqual({ ollamaUrl: 'http://localhost:9999' })
+  })
+
+  it('avisa apenas quando a URL do Ollama é válida e não é local', async () => {
+    mockApi()
+    await ready()
+    const warning = () => screen.queryByText(/servidor externo a esta máquina/)
+    expect(warning()).not.toBeInTheDocument()
+
+    for (const url of [
+      'http://192.168.0.10:11434',
+      'https://ollama.exemplo.com',
+      'http://localhost@exemplo.com',
+      'http://127.0.0.1\\@exemplo.com',
+    ]) {
+      type('URL do Ollama', url)
+      expect(warning(), url).toBeInTheDocument()
+    }
+    for (const url of [
+      'http://127.0.0.1:11434',
+      'https://localhost:11434',
+      'http://[::1]:11434',
+      'ftp://exemplo.com',
+      'exemplo.com',
+    ]) {
+      type('URL do Ollama', url)
+      expect(warning(), url).not.toBeInTheDocument()
+    }
   })
 
   it('preserva edições não salvas ao atualizar tudo', async () => {

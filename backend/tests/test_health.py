@@ -10,7 +10,7 @@ def test_health() -> None:
     response = client.get("/api/health")
 
     assert response.status_code == 200
-    assert response.json() == {"status": "ok", "service": "dev-hub", "version": "0.1.0"}
+    assert response.json() == {"status": "ok", "service": "dev-hub", "version": "1.0.0"}
 
 
 @pytest.mark.parametrize("origin", ALLOWED_ORIGINS)
