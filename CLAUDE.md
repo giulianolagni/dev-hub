@@ -27,9 +27,12 @@ devhub/
 - O Dev Hub é servido em `127.0.0.1:3333`.
 - Em desenvolvimento, o Vite roda em `127.0.0.1:5173` e encaminha `/api` para o backend em
   `127.0.0.1:3333`.
-- Estado atual (Fase 2): backend com descoberta de repos, radar Git, stacks, contexto de IA,
-  telemetria, GitHub/releases, Ollama e API de configurações. O frontend ainda é só a tela
-  inicial da Fase 0, e o backend não serve o build (`frontend/dist`).
+- Estado atual (Fase 3): backend com descoberta de repos, radar Git, stacks, contexto de IA,
+  telemetria, GitHub/releases, Ollama e API de configurações. O frontend tem as abas
+  Repositórios (com painel de detalhe), Só-Remotos, Telemetria, Ollama e Configurações; o
+  backend ainda não serve o build (`frontend/dist`).
+- Tipos e chamadas da API ficam em `frontend/src/api/`; ao mudar um modelo do backend,
+  atualize `types.ts`. Os testes simulam o `fetch` (`src/test/mockApi.ts`).
 - Todo git passa por `git_service.run_git`, que só aceita os subcomandos de uma lista fixa.
 - `workspaceRoot` relativo parte da raiz do repositório; `DEVHUB_WORKSPACE` o sobrescreve.
 - Todo `gh` passa por `github_service._exec_gh`, apenas com consultas (`gh api user` e uma
