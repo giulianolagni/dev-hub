@@ -1,20 +1,23 @@
 """Rotas de repositórios.
 
-Os handlers são `def` comuns: o FastAPI os executa em threads, pois o git bloqueia.
+O git bloqueia: os handlers são `def` comuns (o FastAPI os executa em threads) ou, quando
+também consultam o GitHub, `async def` que delegam o git a `asyncio.to_thread`.
 """
 
+import asyncio
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app.config import DevHubConfig, get_config
 from app.schemas import CamelModel
-from app.services import git_service
+from app.services import git_service, github_service
 from app.services.ai_context import AiDocContent, AiDocInfo, detect_ai_docs, read_ai_doc
 from app.services.git_service import GitError, GitStatus, RepoDiff
+from app.services.github_service import GitHubRepoInfo
 from app.services.scanner import discover_repos, resolve_repo_path
 from app.services.stack_detector import Stacks, detect_stacks
 
@@ -24,6 +27,16 @@ router = APIRouter(prefix="/repos", tags=["repos"])
 Config = Annotated[DevHubConfig, Depends(get_config)]
 
 
+def _wants_github(
+    include_github: bool = False,
+    include_github_alias: Annotated[bool, Query(alias="includeGithub")] = False,
+) -> bool:
+    return include_github or include_github_alias
+
+
+IncludeGithub = Annotated[bool, Depends(_wants_github)]
+
+
 class RepoSummary(CamelModel):
     name: str
     path: str
@@ -31,6 +44,7 @@ class RepoSummary(CamelModel):
     stacks: Stacks
     ai_docs: list[AiDocInfo]
     error: str | None = None
+    github: GitHubRepoInfo | None = None
 
 
 class RepoDetail(RepoSummary, RepoDiff):
@@ -73,17 +87,13 @@ def _summarize(name: str, path: Path, config: DevHubConfig) -> RepoSummary:
     )
 
 
-@router.get("")
-def list_repos(config: Config) -> list[RepoSummary]:
-    """Lista os repositórios do workspace."""
+def _list_summaries(config: DevHubConfig) -> list[RepoSummary]:
     repos = discover_repos(config)
     with ThreadPoolExecutor(max_workers=MAX_WORKERS) as pool:
         return list(pool.map(lambda repo: _summarize(repo.name, repo, config), repos))
 
 
-@router.get("/{repo_name}")
-def repo_detail(repo_name: str, config: Config) -> RepoDetail:
-    """Detalhes completos de um repositório, incluindo o diff."""
+def _detail(repo_name: str, config: DevHubConfig) -> RepoDetail:
     path = resolve_repo_path(repo_name, config)
     summary = _summarize(repo_name, path, config)
     diff = RepoDiff(status_short=[], diff="", truncated=False, total_chars=0)
@@ -93,6 +103,37 @@ def repo_detail(repo_name: str, config: Config) -> RepoDetail:
         except GitError as error:
             summary.error = str(error)
     return RepoDetail(**dict(summary), **dict(diff))
+
+
+async def _attach_github(
+    summaries: list[RepoSummary], config: DevHubConfig, refresh: bool
+) -> None:
+    repos = [(item.name, item.git.github_slug if item.git else None) for item in summaries]
+    infos = await github_service.get_repos_info(repos, config, refresh)
+    for item in summaries:
+        item.github = infos[item.name]
+
+
+@router.get("")
+async def list_repos(
+    config: Config, include_github: IncludeGithub, refresh: bool = False
+) -> list[RepoSummary]:
+    """Lista os repositórios do workspace."""
+    summaries = await asyncio.to_thread(_list_summaries, config)
+    if include_github:
+        await _attach_github(summaries, config, refresh)
+    return summaries
+
+
+@router.get("/{repo_name}")
+async def repo_detail(
+    repo_name: str, config: Config, include_github: IncludeGithub, refresh: bool = False
+) -> RepoDetail:
+    """Detalhes completos de um repositório, incluindo o diff."""
+    detail = await asyncio.to_thread(_detail, repo_name, config)
+    if include_github:
+        await _attach_github([detail], config, refresh)
+    return detail
 
 
 @router.get("/{repo_name}/diff")

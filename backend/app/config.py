@@ -55,6 +55,11 @@ def _env_workspace() -> str | None:
     return os.environ.get(WORKSPACE_ENV_VAR, "").strip() or None
 
 
+def has_workspace_override() -> bool:
+    """Indica se `DEVHUB_WORKSPACE` está sobrescrevendo o `workspaceRoot`."""
+    return _env_workspace() is not None
+
+
 def load_config(config_path: Path | None = None) -> DevHubConfig:
     """Carrega a configuração; usa os padrões se o arquivo não existir."""
     path = config_path or CONFIG_PATH
@@ -72,6 +77,18 @@ def load_config(config_path: Path | None = None) -> DevHubConfig:
         config._file_workspace_root = config.workspace_root
         config.workspace_root = override
     return config
+
+
+def restore_file_workspace(config: DevHubConfig, config_path: Path | None = None) -> None:
+    """Prepara uma configuração recebida pela API para `save_config`.
+
+    Ela não sabe qual era o `workspaceRoot` do arquivo; sem isso, um GET seguido de PUT
+    gravaria em disco o valor de `DEVHUB_WORKSPACE`.
+    """
+    try:
+        config._file_workspace_root = load_config(config_path)._file_workspace_root
+    except ConfigError:
+        config._file_workspace_root = _default_workspace_root() if _env_workspace() else None
 
 
 def save_config(config: DevHubConfig, config_path: Path | None = None) -> DevHubConfig:

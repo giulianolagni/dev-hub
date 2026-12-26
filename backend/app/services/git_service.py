@@ -206,6 +206,28 @@ def _origin_url(repo_path: Path) -> str | None:
     return strip_url_credentials(url) if result.returncode == 0 and url else None
 
 
+def get_github_slug(repo_path: Path) -> str | None:
+    """`owner/repo` do `origin`, sem coletar o restante do status."""
+    url = _origin_url(repo_path)
+    return extract_github_slug(url) if url else None
+
+
+def get_recent_commits(repo_path: Path, limit: int) -> list[str]:
+    """Uma linha por commit (hash, data, autor e assunto), do mais novo ao mais antigo."""
+    if not _has_commits(repo_path):
+        return []
+    output = _git_output(
+        repo_path,
+        "log",
+        "-n",
+        str(limit),
+        "--no-show-signature",
+        "--date=short",
+        "--format=%h %ad %an: %s",
+    )
+    return output.splitlines()
+
+
 def get_git_status(repo_path: Path) -> GitStatus:
     """Coleta o estado local do repositório sem modificá-lo."""
     lines = _status_lines(repo_path)

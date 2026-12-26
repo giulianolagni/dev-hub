@@ -282,7 +282,8 @@ def test_lista_e_detalhe_via_api(workspace: Path, client: TestClient) -> None:
 
     assert listing.status_code == 200
     first, broken = listing.json()
-    assert set(first) == {"name", "path", "git", "stacks", "aiDocs", "error"}
+    assert set(first) == {"name", "path", "git", "stacks", "aiDocs", "error", "github"}
+    assert first["github"] is None
     assert first["git"]["isDirty"] is True
     assert first["git"]["modifiedCount"] == 1
     assert first["git"]["lastCommit"]["shortHash"]

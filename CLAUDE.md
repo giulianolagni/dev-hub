@@ -11,11 +11,11 @@ por padrão**.
 ```
 devhub/
 ├── backend/                 # API FastAPI (Python 3.11+)
-│   ├── app/main.py          # App, TrustedHost, CORS e tratamento de erros
+│   ├── app/main.py          # App, TrustedHost, CORS, CSRF e tratamento de erros
 │   ├── app/config.py        # DevHubConfig (devhub.config.json)
-│   ├── app/routers/         # Rotas /api/repos e /api/telemetry
-│   ├── app/services/        # Scanner, git, stacks, contexto de IA e telemetria
-│   ├── tests/               # pytest (repositórios Git temporários)
+│   ├── app/routers/         # repos, telemetry, github, ollama e config_router
+│   ├── app/services/        # Scanner, git, gh, Ollama, stacks, contexto de IA e telemetria
+│   ├── tests/               # pytest (Git temporário; gh e Ollama simulados)
 │   └── pyproject.toml       # Dependências, Ruff e pytest
 ├── devhub.config.example.json  # Modelo do devhub.config.json (não versionado)
 ├── frontend/                # React + TypeScript + Vite + Tailwind CSS
@@ -27,11 +27,18 @@ devhub/
 - O Dev Hub é servido em `127.0.0.1:3333`.
 - Em desenvolvimento, o Vite roda em `127.0.0.1:5173` e encaminha `/api` para o backend em
   `127.0.0.1:3333`.
-- Estado atual (Fase 1): backend com configuração, descoberta de repos, radar Git, stacks,
-  contexto de IA e telemetria. O frontend ainda é só a tela inicial da Fase 0, e o backend
-  não serve o build (`frontend/dist`).
+- Estado atual (Fase 2): backend com descoberta de repos, radar Git, stacks, contexto de IA,
+  telemetria, GitHub/releases, Ollama e API de configurações. O frontend ainda é só a tela
+  inicial da Fase 0, e o backend não serve o build (`frontend/dist`).
 - Todo git passa por `git_service.run_git`, que só aceita os subcomandos de uma lista fixa.
 - `workspaceRoot` relativo parte da raiz do repositório; `DEVHUB_WORKSPACE` o sobrescreve.
+- Todo `gh` passa por `github_service._exec_gh`, apenas com consultas (`gh api user` e uma
+  query GraphQL constante). No `uvicorn --reload` do Windows o event loop não cria
+  subprocessos; por isso há um fallback para `ProactorEventLoop` em uma thread.
+- `GET /api/repos` só consulta o GitHub com `includeGithub=true`; `GET /api/github/repos`
+  devolve os mesmos dados por nome de repositório.
+- Requisições mutáveis com `Origin` fora de `ALLOWED_ORIGINS` recebem 403.
+- Os testes nunca chamam `gh` ou Ollama reais (fixtures em `tests/conftest.py`).
 
 ## Regras absolutas de segurança local
 
