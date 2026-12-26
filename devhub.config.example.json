@@ -1,0 +1,12 @@
+{
+  "workspaceRoot": "..",
+  "ignoreDirs": [".git", "node_modules", ".venv", "__pycache__"],
+  "releaseRepoMap": {
+    "charruamotors-pro": "charruamotors-releases",
+    "Concord": "Concord-Releases"
+  },
+  "remoteOnlyRepos": ["charruamotors-releases", "Concord-Releases"],
+  "ollamaUrl": "http://127.0.0.1:11434",
+  "defaultOllamaModel": "gemma4:12b",
+  "githubCacheTtlSeconds": 300
+}
