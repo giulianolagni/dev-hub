@@ -1,0 +1,93 @@
+# CLAUDE.md — Dev Hub
+
+## Visão geral
+
+O **Dev Hub** é um painel central, local-first, para acompanhar repositórios Git, releases
+e o Ollama. A interface é em Português do Brasil (PT-BR) e o sistema é **somente leitura
+por padrão**.
+
+## Arquitetura
+
+```
+devhub/
+├── backend/                 # API FastAPI (Python 3.11+)
+│   ├── app/main.py          # App, CORS e rotas
+│   ├── tests/               # pytest
+│   └── pyproject.toml       # Dependências, Ruff e pytest
+├── frontend/                # React + TypeScript + Vite + Tailwind CSS
+│   ├── src/                 # Componentes e testes (Vitest)
+│   └── vite.config.ts       # Proxy de /api e configuração do Vitest
+└── .venv/                   # Ambiente virtual (na raiz, não versionado)
+```
+
+- O Dev Hub é servido em `127.0.0.1:3333`.
+- Em desenvolvimento, o Vite roda em `127.0.0.1:5173` e encaminha `/api` para o backend em
+  `127.0.0.1:3333`.
+- Estado atual (Fase 0): apenas `GET /api/health` e a tela inicial. O backend ainda não
+  serve o build do frontend (`frontend/dist`).
+
+## Regras absolutas de segurança local
+
+Estas regras não têm exceção. Qualquer código que as viole deve ser rejeitado.
+
+1. **Somente leitura por padrão** nos repositórios escaneados. Nunca executar `git push`,
+   `git reset`, `git checkout`, `git clean` ou qualquer comando destrutivo nesses repos.
+2. **Subprocessos sem shell.** Todas as chamadas (`git`, `gh`, `explorer`,
+   `wt`/`powershell`) usam lista de argumentos com `shell=False`. Zero concatenação em
+   string de shell.
+3. **Anti path-traversal estrito.** Qualquer `repo_name` vindo da API deve existir na lista
+   de repositórios descobertos dentro de `workspaceRoot`. Nunca montar um caminho a partir
+   da entrada do usuário sem essa checagem.
+4. **Bind exclusivo em `127.0.0.1:3333`** (nunca `0.0.0.0`) e **CORS restrito** a
+   `localhost` / `127.0.0.1`.
+5. **O Ollama nunca edita arquivos** do repositório automaticamente.
+
+## Convenções de código
+
+### Python
+
+- Python 3.11+, com tipagem forte em todas as funções (parâmetros e retorno).
+- Pydantic v2 para modelos de entrada e saída.
+- Ruff para lint (`line-length = 100`, `target-version = "py311"`).
+
+### React / TypeScript
+
+- TypeScript em modo `strict`.
+- Todo texto da interface em PT-BR.
+- Tema escuro limpo, voltado para desenvolvedor (base `bg-zinc-950 text-zinc-100`).
+- Ícones com `lucide-react`.
+- Tailwind CSS v4: configuração via plugin `@tailwindcss/vite` e `@import "tailwindcss"`
+  (não há `tailwind.config.js` nem PostCSS).
+
+## Ambiente (Windows PowerShell)
+
+Todos os comandos partem da raiz do repositório.
+
+```powershell
+python -m venv .venv
+.venv\Scripts\pip install -e "backend[dev]"
+cd frontend; npm install; cd ..
+```
+
+## Execução em desenvolvimento
+
+Em dois terminais:
+
+```powershell
+.venv\Scripts\uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 3333 --reload
+```
+
+```powershell
+cd frontend; npm run dev
+```
+
+## Validação
+
+Comandos exatos, executados a partir da raiz do repositório. Os três do frontend entram em
+`frontend/`; volte com `cd ..` antes de rodar o próximo.
+
+- Backend lint: `.venv\Scripts\ruff check backend`
+- Backend testes: `.venv\Scripts\pytest backend/tests`
+- Frontend tipos: `cd frontend; npx tsc --noEmit`
+- Frontend testes: `cd frontend; npm test`
+- Frontend build: `cd frontend; npm run build`

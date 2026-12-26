@@ -1,0 +1,37 @@
+# Prompts e configuração local
+.agy_prompt.md
+devhub.config.json
+
+# Segredos e variáveis de ambiente
+.env
+.env.*
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# Node / frontend
+node_modules/
+frontend/dist/
+frontend/.vite/
+*.tsbuildinfo
+
+# Logs e temporários
+logs/
+*.log
+*.tmp
+*.temp
+*.swp
+*~
+
+# Windows
+Thumbs.db
+Desktop.ini
+
+# Editores
+.vscode/
+.idea/
