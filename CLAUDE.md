@@ -11,7 +11,7 @@ por padrão**.
 ```
 devhub/
 ├── backend/                 # API FastAPI (Python 3.11+)
-│   ├── app/main.py          # App, TrustedHost, CORS, CSRF, erros e SPA (frontend/dist)
+│   ├── app/main.py          # App, TrustedHost, CORS, CSRF, cabeçalhos, erros e SPA
 │   ├── app/config.py        # DevHubConfig (devhub.config.json)
 │   ├── app/routers/         # repos, telemetry, github, ollama e config_router
 │   ├── app/services/        # Scanner, git, gh, Ollama, stacks, contexto de IA e telemetria
@@ -23,6 +23,8 @@ devhub/
 │   └── vite.config.ts       # Proxy de /api e configuração do Vitest
 ├── start-devhub.ps1         # Launcher Windows (build, servidor e navegador)
 ├── start-devhub.bat         # Atalho de duplo clique para o .ps1
+├── README.md                # Documentação de uso (instalação, configuração e segurança)
+├── TELEMETRIA_DEV.md        # Telemetria das fases de desenvolvimento
 └── .venv/                   # Ambiente virtual (na raiz, não versionado)
 ```
 
@@ -31,9 +33,15 @@ devhub/
   caminhos respondem 503.
 - Em desenvolvimento, o Vite roda em `127.0.0.1:5173` e encaminha `/api` para o backend em
   `127.0.0.1:3333`.
-- Estado atual (Fase 4): backend com descoberta de repos, radar Git, stacks, contexto de IA,
-  telemetria, GitHub/releases, Ollama e API de configurações. O frontend tem as abas
+- Estado atual (**v1.0.0**): backend com descoberta de repos, radar Git, stacks, contexto de
+  IA, telemetria, GitHub/releases, Ollama e API de configurações. O frontend tem as abas
   Repositórios (com painel de detalhe), Só-Remotos, Telemetria, Ollama e Configurações.
+- A versão é declarada em `backend/app/main.py` (`APP_VERSION`), `backend/pyproject.toml` e
+  `frontend/package.json`. Mudanças de uso ou configuração também atualizam o `README.md`.
+- Hardening HTTP (`main.py`): `TrustedHostMiddleware` (anti DNS rebinding), CORS restrito,
+  `OriginGuardMiddleware` (CSRF) e `SecurityHeadersMiddleware` (`X-Content-Type-Options`,
+  `X-Frame-Options` e `Referrer-Policy`). Este é adicionado por último para ser o mais
+  externo; os middlewares próprios são ASGI puro, para não reter o streaming SSE.
 - Tipos e chamadas da API ficam em `frontend/src/api/`; ao mudar um modelo do backend,
   atualize `types.ts`. Os testes simulam o `fetch` (`src/test/mockApi.ts`).
 - Todo git passa por `git_service.run_git`, que só aceita os subcomandos de uma lista fixa.
