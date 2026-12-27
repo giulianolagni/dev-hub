@@ -47,6 +47,15 @@ def _commits_since_modified(repo_path: Path, name: str) -> int:
         return 0
 
 
+def _has_local_changes(repo_path: Path, name: str) -> bool:
+    """Indica se o arquivo tem alterações não commitadas (staged ou unstaged)."""
+    try:
+        result = run_git(repo_path, "status", "--porcelain=v1", "--", name)
+    except GitError:
+        return False
+    return result.returncode == 0 and bool(result.stdout.strip())
+
+
 def _doc_info(repo_path: Path, name: str) -> AiDocInfo | None:
     path = repo_path / name
     # Um link simbólico apontando para fora do repositório não pode ser lido.
@@ -62,7 +71,8 @@ def _doc_info(repo_path: Path, name: str) -> AiDocInfo | None:
         size_bytes=stat.st_size,
         last_modified_iso=datetime.fromtimestamp(stat.st_mtime, tz=UTC).isoformat(),
         commits_since_modified=commits,
-        is_outdated=commits >= OUTDATED_THRESHOLD,
+        # Com edição local em andamento, o documento já está sendo atualizado.
+        is_outdated=commits >= OUTDATED_THRESHOLD and not _has_local_changes(repo_path, name),
     )
 
 

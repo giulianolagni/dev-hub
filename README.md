@@ -197,7 +197,7 @@ A situação à frente/atrás reflete o último fetch.
   Python, na raiz e nas subpastas diretas.
 - Mostra `CLAUDE.md`, `GEMINI.md` e `AGENTS.md` da raiz de cada repositório, em modo de
   leitura. Um documento é marcado como possivelmente desatualizado após 5 ou mais commits
-  sem edição.
+  sem edição, exceto se tiver alterações locais ainda não commitadas.
 
 ### Telemetria consolidada
 

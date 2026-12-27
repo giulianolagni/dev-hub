@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 
 from app.services.ai_context import MAX_DOC_BYTES, detect_ai_docs
 from app.services.stack_detector import detect_stacks, parse_gradle_modules
-from tests.helpers import commit, make_repo, write
+from tests.helpers import commit, git, make_repo, write
 
 
 def test_sem_stacks(tmp_path: Path) -> None:
@@ -127,6 +127,31 @@ def test_ai_docs_e_desatualizacao(workspace: Path) -> None:
     commit(repo, "f4.txt", "x\n")
     claude = detect_ai_docs(repo)[0]
     assert (claude.commits_since_modified, claude.is_outdated) == (5, True)
+
+
+def test_ai_doc_com_alteracoes_locais_nao_fica_desatualizado(workspace: Path) -> None:
+    repo = make_repo(workspace, "docs")
+    commit(repo, "CLAUDE.md", "# Claude\n")
+    for number in range(5):
+        commit(repo, f"f{number}.txt", "x\n")
+
+    def state() -> tuple[int, bool]:
+        (claude,) = detect_ai_docs(repo)
+        return claude.commits_since_modified, claude.is_outdated
+
+    # Alterações em outros arquivos não contam.
+    write(repo / "README.md", "alterado\n")
+    assert state() == (5, True)
+
+    write(repo / "CLAUDE.md", "# Claude atualizado\n")
+    assert state() == (5, False)  # unstaged
+
+    git(repo, "add", "--", "CLAUDE.md")
+    assert state() == (5, False)  # staged
+
+    write(repo / "CLAUDE.md", "# Claude\n")
+    git(repo, "add", "--", "CLAUDE.md")
+    assert state() == (5, True)  # alteração desfeita
 
 
 def test_ai_docs_em_repo_sem_commits(workspace: Path) -> None:
