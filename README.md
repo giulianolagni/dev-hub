@@ -1,5 +1,7 @@
 # Dev Hub v1.0.0
 
+[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/giulianochiochetta)
+
 Painel central, **local-first** e **somente leitura por padrão**, para acompanhar em um só
 lugar:
 
