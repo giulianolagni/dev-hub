@@ -282,3 +282,6 @@ cd ..
 ```
 
 Os testes não chamam `gh` nem Ollama reais.
+
+As mesmas verificações rodam no GitHub Actions (`.github/workflows/ci.yml`) a cada push na
+`main` e em pull requests. O histórico de versões está no [CHANGELOG.md](CHANGELOG.md).

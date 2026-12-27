@@ -25,6 +25,8 @@ devhub/
 ├── start-devhub.bat         # Atalho de duplo clique para o .ps1
 ├── README.md                # Documentação de uso (instalação, configuração e segurança)
 ├── TELEMETRIA_DEV.md        # Telemetria das fases de desenvolvimento
+├── CHANGELOG.md             # Histórico de versões
+├── .github/workflows/ci.yml # CI: Ruff, pytest, tipos, Vitest e build
 └── .venv/                   # Ambiente virtual (na raiz, não versionado)
 ```
 
