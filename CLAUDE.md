@@ -1,138 +1,85 @@
 # CLAUDE.md — Dev Hub
 
-## Visão geral
+Local dashboard for tracking Git repositories, releases and Ollama. FastAPI backend in
+`backend/`, React frontend in `frontend/`. Usage, configuration and the launcher are covered
+in `README.md`.
 
-O **Dev Hub** é um painel central, local-first, para acompanhar repositórios Git, releases
-e o Ollama. A interface é em Português do Brasil (PT-BR) e o sistema é **somente leitura
-por padrão**.
+## Validation
 
-## Arquitetura
+Work is done when `scripts/check.sh` passes and every behavior change has a test. The script
+runs Ruff, pytest, type checking and Vitest, and sets up `.venv` and `node_modules` if they
+are missing:
 
-```
-devhub/
-├── backend/                 # API FastAPI (Python 3.11+)
-│   ├── app/main.py          # App, TrustedHost, CORS, CSRF, cabeçalhos, erros e SPA
-│   ├── app/config.py        # DevHubConfig (devhub.config.json)
-│   ├── app/routers/         # repos, telemetry, github, ollama e config_router
-│   ├── app/services/        # Scanner, git, gh, Ollama, stacks, contexto de IA e telemetria
-│   ├── tests/               # pytest (Git temporário; gh e Ollama simulados)
-│   └── pyproject.toml       # Dependências, Ruff e pytest
-├── devhub.config.example.json  # Modelo do devhub.config.json (não versionado)
-├── frontend/                # React + TypeScript + Vite + Tailwind CSS
-│   ├── src/                 # Componentes e testes (Vitest)
-│   └── vite.config.ts       # Proxy de /api e configuração do Vitest
-├── start-devhub.ps1         # Launcher Windows (build, servidor e navegador)
-├── start-devhub.bat         # Atalho de duplo clique para o .ps1
-├── README.md                # Documentação de uso (instalação, configuração e segurança)
-├── TELEMETRIA_DEV.md        # Telemetria das fases de desenvolvimento
-├── CHANGELOG.md             # Histórico de versões
-├── .github/workflows/ci.yml # CI: Ruff, pytest, tipos, Vitest e build
-└── .venv/                   # Ambiente virtual (na raiz, não versionado)
+```bash
+bash scripts/check.sh    # Linux or Git Bash
 ```
 
-- O Dev Hub é servido em `127.0.0.1:3333`: o backend entrega a API em `/api` e o build do
-  frontend (`frontend/dist`) nos demais caminhos, com fallback SPA. Sem build, esses
-  caminhos respondem 503.
-- Em desenvolvimento, o Vite roda em `127.0.0.1:5173` e encaminha `/api` para o backend em
-  `127.0.0.1:3333`.
-- Estado atual (**v1.0.0**): backend com descoberta de repos, radar Git, stacks, contexto de
-  IA, telemetria, GitHub/releases, Ollama e API de configurações. O frontend tem as abas
-  Repositórios (com painel de detalhe), Só-Remotos, Telemetria, Ollama e Configurações.
-- A versão é declarada em `backend/app/main.py` (`APP_VERSION`), `backend/pyproject.toml` e
-  `frontend/package.json`. Mudanças de uso ou configuração também atualizam o `README.md`.
-- Hardening HTTP (`main.py`): `TrustedHostMiddleware` (anti DNS rebinding), CORS restrito,
-  `OriginGuardMiddleware` (CSRF) e `SecurityHeadersMiddleware` (`X-Content-Type-Options`,
-  `X-Frame-Options` e `Referrer-Policy`). Este é adicionado por último para ser o mais
-  externo; os middlewares próprios são ASGI puro, para não reter o streaming SSE.
-- Tipos e chamadas da API ficam em `frontend/src/api/`; ao mudar um modelo do backend,
-  atualize `types.ts`. Os testes simulam o `fetch` (`src/test/mockApi.ts`).
-- Todo git passa por `git_service.run_git`, que só aceita os subcomandos de uma lista fixa.
-- `workspaceRoot` relativo parte da raiz do repositório; `DEVHUB_WORKSPACE` o sobrescreve.
-- Todo `gh` passa por `github_service._exec_gh`, apenas com consultas (`gh api user` e uma
-  query GraphQL constante). No `uvicorn --reload` do Windows o event loop não cria
-  subprocessos; por isso há um fallback para `ProactorEventLoop` em uma thread.
-- `GET /api/repos` só consulta o GitHub com `includeGithub=true`; `GET /api/github/repos`
-  devolve os mesmos dados por nome de repositório.
-- Requisições mutáveis com `Origin` fora de `ALLOWED_ORIGINS` recebem 403.
-- Os testes nunca chamam `gh` ou Ollama reais (fixtures em `tests/conftest.py`).
-
-## Regras absolutas de segurança local
-
-Estas regras não têm exceção. Qualquer código que as viole deve ser rejeitado.
-
-1. **Somente leitura por padrão** nos repositórios escaneados. Nunca executar `git push`,
-   `git reset`, `git checkout`, `git clean` ou qualquer comando destrutivo nesses repos.
-2. **Subprocessos sem shell.** Todas as chamadas (`git`, `gh`, `explorer`,
-   `wt`/`powershell`) usam lista de argumentos com `shell=False`. Zero concatenação em
-   string de shell.
-3. **Anti path-traversal estrito.** Qualquer `repo_name` vindo da API deve existir na lista
-   de repositórios descobertos dentro de `workspaceRoot`. Nunca montar um caminho a partir
-   da entrada do usuário sem essa checagem.
-4. **Bind exclusivo em `127.0.0.1:3333`** (nunca `0.0.0.0`) e **CORS restrito** a
-   `localhost` / `127.0.0.1`.
-5. **O Ollama nunca edita arquivos** do repositório automaticamente.
-
-## Convenções de código
-
-### Python
-
-- Python 3.11+, com tipagem forte em todas as funções (parâmetros e retorno).
-- Pydantic v2 para modelos de entrada e saída.
-- Ruff para lint (`line-length = 100`, `target-version = "py311"`).
-
-### React / TypeScript
-
-- TypeScript em modo `strict`.
-- Todo texto da interface em PT-BR.
-- Tema escuro limpo, voltado para desenvolvedor (base `bg-zinc-950 text-zinc-100`).
-- Ícones com `lucide-react`.
-- Tailwind CSS v4: configuração via plugin `@tailwindcss/vite` e `@import "tailwindcss"`
-  (não há `tailwind.config.js` nem PostCSS).
-
-## Ambiente (Windows PowerShell)
-
-Todos os comandos partem da raiz do repositório.
+Individual steps, from the repository root (on Linux, replace `.venv\Scripts\` with
+`.venv/bin/`):
 
 ```powershell
-python -m venv .venv
-.venv\Scripts\pip install -e "backend[dev]"
-cd frontend; npm install; cd ..
+.venv\Scripts\python -m ruff check backend
+.venv\Scripts\python -m pytest backend/tests
+npm --prefix frontend test
+npm --prefix frontend run build    # types + build; overwrites the frontend/dist in use
 ```
 
-## Execução (uso diário)
+CI runs on Windows because the launcher and `ProactorEventLoop` tests are skipped on Linux.
+If you change those parts from a Linux environment, say in the PR that only CI validated them.
 
-Duplo clique em `start-devhub.bat` ou, no PowerShell:
+To run the app in development, use two terminals (Vite proxies `/api`):
 
 ```powershell
-.\start-devhub.ps1              # Prepara o que faltar, sobe o servidor e abre o navegador
-.\start-devhub.ps1 -Rebuild     # Refaz o build do frontend antes de subir
-.\start-devhub.ps1 -NoBrowser   # Não abre o navegador
+.venv\Scripts\python -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 3333 --reload
+npm --prefix frontend run dev
 ```
 
-O launcher só recompila o frontend quando falta `frontend\dist\index.html`; depois de mudar
-o código, use `-Rebuild`. Se o Dev Hub já estiver no ar, ele apenas abre o navegador (um
-`-Rebuild` exige encerrar o servidor antes). O `.ps1` precisa continuar em UTF-8 **com BOM**,
-senão o Windows PowerShell 5.1 corrompe os acentos.
+When testing the app by hand:
 
-## Execução em desenvolvimento
+- Point `DEVHUB_WORKSPACE` at a temporary folder with test repositories. The default is the
+  parent folder, which holds the user's real repositories, and the Fetch button runs
+  `git fetch --prune` on them.
+- Don't save settings: `PUT /api/config` overwrites `devhub.config.json`, which is not
+  versioned and cannot be recovered.
 
-Em dois terminais:
+## Security
 
-```powershell
-.venv\Scripts\uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 3333 --reload
-```
+The app can access the user's personal repositories, and any page open in the browser can try
+to call the local API. Therefore:
 
-```powershell
-cd frontend; npm run dev
-```
+- **Scanned repositories are read-only.** They may contain uncommitted work. The only
+  exception is `fetch`, which only updates remote-tracking refs.
+- **All git calls go through `git_service.run_git`.** It validates only the subcommand, not
+  the arguments: `remote` and `symbolic-ref` can also write, so use them only to read.
+- **All `gh` calls go through `github_service._exec_gh`, for queries only.** It accepts any
+  argument and uses the user's authenticated account, which has write access.
+- **Subprocesses take an argument list, never a shell** (`shell=False` or
+  `asyncio.create_subprocess_exec`), because folder and branch names are external input.
+- **A `repo_name` from the API must match a discovered repository** before it becomes a path;
+  otherwise `..` or a link would expose the rest of the disk.
+- **Bind only to `127.0.0.1`.** The API has no authentication; on `0.0.0.0`, the whole network
+  could read the repositories.
+- **Ollama never edits files.** Model output is untrusted text, for display only.
 
-## Validação
+## What the code doesn't make obvious
 
-Comandos exatos, executados a partir da raiz do repositório. Os três do frontend entram em
-`frontend/`; volte com `cd ..` antes de rodar o próximo.
+- `SecurityHeadersMiddleware` is added last so that it is the outermost one and also covers
+  responses rejected by the others. The custom middlewares are pure ASGI because
+  `BaseHTTPMiddleware` can hold back SSE streaming.
+- On Windows, `uvicorn --reload` uses an event loop that cannot create subprocesses. That is
+  why `gh` falls back to a `ProactorEventLoop` in a thread; don't remove it as dead code.
+- `start-devhub.ps1` has to stay in UTF-8 **with BOM**: without it, Windows PowerShell 5.1
+  corrupts accented characters.
+- `frontend/src/api/types.ts` is synced by hand with the backend models. Frontend tests mock
+  `fetch`, so a mismatch breaks nothing: update both sides.
+- `GET /api/repos` queries GitHub only with `includeGithub=true`, so the list opens quickly.
+- The version lives in three places: `APP_VERSION` in `backend/app/main.py`,
+  `backend/pyproject.toml` and `frontend/package.json`.
+- Tailwind is v4, configured through the Vite plugin: don't create `tailwind.config.js`.
 
-- Backend lint: `.venv\Scripts\ruff check backend`
-- Backend testes: `.venv\Scripts\pytest backend/tests`
-- Frontend tipos: `cd frontend; npx tsc --noEmit`
-- Frontend testes: `cd frontend; npm test`
-- Frontend build: `cd frontend; npm run build`
+## Conventions
+
+- Interface text is in Brazilian Portuguese (PT-BR), the language of the app's users.
+- Python functions have typed parameters and return values: the Ruff setup here doesn't check
+  this.
+- Changes to usage or configuration also update `README.md`.
