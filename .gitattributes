@@ -1,0 +1,2 @@
+# Com core.autocrlf=true, o checkout no Windows poria CRLF e o bash quebraria.
+*.sh text eol=lf
