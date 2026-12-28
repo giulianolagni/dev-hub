@@ -83,3 +83,21 @@ to call the local API. Therefore:
 - Python functions have typed parameters and return values: the Ruff setup here doesn't check
   this.
 - Changes to usage or configuration also update `README.md`.
+
+## Git & Commits
+
+- Write commit messages, PR titles and descriptions, and documentation in **English**, using
+  **Conventional Commits** (`feat:`, `fix:`, `chore:`, `ci:`, `docs:`, `refactor:`, `test:`).
+- This applies going forward: never rewrite existing history to translate old commits.
+- Never add `Co-Authored-By` trailers or AI tool footers.
+
+## Autonomous Delivery (No Manual Command Dumps)
+
+- Complete tasks end-to-end on a feature branch: run local checks, commit, push, open a PR
+  (`gh pr create`), wait for CI (`gh pr checks --watch`), merge once it is green
+  (`gh pr merge --merge --delete-branch`), and sync local `main`
+  (`git switch main && git pull origin main`).
+- Don't stop and hand the user a list of `!` shell commands for routine git, PR, merge or
+  release steps that `.claude/settings.json` allows. Stop and ask only when CI still fails
+  after fix attempts, a destructive operation is genuinely needed, or an explicit safety rule
+  blocks the action.
